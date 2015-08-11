@@ -34,7 +34,6 @@ public class ChatHistory extends JTable {
 	TableModel model;
 	int curRow = 0;
 	boolean isLTR = true;
-	Object[] emptyCells;
 	int expandBy = 10;
 	static boolean showVerbose = true;
 
@@ -128,12 +127,10 @@ public class ChatHistory extends JTable {
 
 	private void expandChat() {
 		synchronized (this) {
+			DefaultTableModel tableModel = (DefaultTableModel) getModel();
 			for (int i = 0; i < expandBy; i++) {
-				((DefaultTableModel) getModel()).addRow(emptyCells);
+				tableModel.addRow((Object[]) null);
 			}
-			getColumnModel().getColumn(0).setCellRenderer(timeAndUserNameRenderer);
-			getColumnModel().getColumn(1).setCellRenderer(timeAndUserNameRenderer);
-			getColumnModel().getColumn(2).setCellRenderer(msgRenderer);
 			updateUI();
 		}
 	}
@@ -143,18 +140,14 @@ public class ChatHistory extends JTable {
 	 * left-to-right and vice-versa). for languages that read the other way.
 	 */
 	public void switchSides() {
-		// Check the current direction and reverse it.
-		if (isLTR) {
-			setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
-			((DefaultTableCellRenderer) getTableHeader().getDefaultRenderer())
-					.setHorizontalAlignment(SwingConstants.RIGHT);
-			((DefaultTableCellRenderer) getDefaultRenderer(Object.class)).setHorizontalAlignment(SwingConstants.RIGHT);
-		} else {
-			setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
-			((DefaultTableCellRenderer) getTableHeader().getDefaultRenderer())
-					.setHorizontalAlignment(SwingConstants.LEFT);
-			((DefaultTableCellRenderer) getDefaultRenderer(Object.class)).setHorizontalAlignment(SwingConstants.LEFT);
-		}
+		ComponentOrientation orientation = isLTR
+				? ComponentOrientation.RIGHT_TO_LEFT
+				: ComponentOrientation.LEFT_TO_RIGHT;
+		int alignment = isLTR ? SwingConstants.RIGHT : SwingConstants.LEFT;
+
+		setComponentOrientation(orientation);
+		((DefaultTableCellRenderer) getTableHeader().getDefaultRenderer()).setHorizontalAlignment(alignment);
+		((DefaultTableCellRenderer) getDefaultRenderer(Object.class)).setHorizontalAlignment(alignment);
 		isLTR = !isLTR;
 	}
 
@@ -182,68 +175,38 @@ public class ChatHistory extends JTable {
 	}
 
 	public String exportToFile(File path, String filenamePrefix, String filenameSuffix) {
-		// Check if the path is indeed a directory.
+		if (path == null) {
+			return "Export cancelled.";
+		}
 		if (path.isFile()) {
 			return "Please select a folder, not a file.";
 		}
-
-		// Check if the given path exists.
 		if (!path.isDirectory() || !path.exists()) {
 			return "Please select a valid path.";
 		}
 
-		File file;
-
-		// Check if the file already exists, if so, try creating with a new
-		// filename.
-		String filePath = String.format("%s%s%s.%s", path.getAbsolutePath(), File.separator, filenamePrefix,
-				filenameSuffix);
-		file = new File(filePath);
-		int j = 1;
-		while (true) {
-			if (file.exists()) {
-				filePath = String.format("%s%s%s_Ver%d.%s", path.getAbsolutePath(), File.separator, filenamePrefix,
-						j++, filenameSuffix);
-				file = new File(filePath);
-			} else {
-				break;
-			}
+		// Find a non-colliding filename.
+		File file = new File(path, String.format("%s.%s", filenamePrefix, filenameSuffix));
+		int version = 1;
+		while (file.exists()) {
+			file = new File(path, String.format("%s_Ver%d.%s", filenamePrefix, version++, filenameSuffix));
 		}
 
-		// Check if we can create the file in the given place.
-		try {
-			file.createNewFile();
-		} catch (IOException e) {
-			return "Couldn't Create the file.";
-		}
-
-		// Check if we can create an Excel object.
-		XSSFWorkbook workbook;
-		try {
-			workbook = new XSSFWorkbook();
-		} catch (Exception e) {
-			return "Excel creator failed.";
-		}
-
-		// Start the excel file creation.
+		XSSFWorkbook workbook = new XSSFWorkbook();
 		XSSFSheet sheet = workbook.createSheet();
-		XSSFRow row;
 		for (int i = 0; i < curRow; i++) {
-			row = sheet.createRow(i);
+			XSSFRow row = sheet.createRow(i);
 			row.createCell(0).setCellValue(model.getValueAt(i, 0).toString());
 			row.createCell(1).setCellValue(CoreUtils.clearHtml(model.getValueAt(i, 1).toString()));
 			row.createCell(2).setCellValue(CoreUtils.clearHtml(model.getValueAt(i, 2).toString()));
-			row = null;
 		}
 
-		try {
-			workbook.write(new FileOutputStream(file));
+		try (FileOutputStream out = new FileOutputStream(file)) {
+			workbook.write(out);
 		} catch (IOException e) {
-			System.out.println(e.getMessage());
 			return "Couldn't write the data into the file.";
 		}
 
-		// Return success if finished successfully.
 		return "Export successful !";
 	}
 
@@ -324,15 +287,10 @@ public class ChatHistory extends JTable {
 		 *            to cell based on row and column number
 		 */
 		private void addSize(JTable table, int row, int column, int height) {
-			Map<Object, Map<Object, Integer>> rowsMap = tableCellSizes.get(table);
-			if (rowsMap == null) {
-				tableCellSizes.put(table, rowsMap = new HashMap<Object, Map<Object, Integer>>());
-			}
-			Map<Object, Integer> rowheightsMap = rowsMap.get(row);
-			if (rowheightsMap == null) {
-				rowsMap.put(row, rowheightsMap = new HashMap<Object, Integer>());
-			}
-			rowheightsMap.put(column, height);
+			tableCellSizes
+					.computeIfAbsent(table, k -> new HashMap<Object, Map<Object, Integer>>())
+					.computeIfAbsent(row, k -> new HashMap<Object, Integer>())
+					.put(column, height);
 		}
 
 		/**
