@@ -4,7 +4,9 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.awt.event.*;
+import java.io.File;
 import java.io.IOException;
+import java.net.URL;
 
 /**
  * The class that runs and handles the CryptoChat window.
@@ -103,6 +105,7 @@ public class CryptoChat extends JFrame {
         centerWindow();
         setResizable(false);
         setTitle(title);
+        loadWindowIcon();
 
         // Configuring the different components.
         setupStartScreenHostParts();
@@ -516,6 +519,18 @@ public class CryptoChat extends JFrame {
 
     private void setJoinComponents(boolean state) {
         setVisible(state, "E", joinChatAlignButton, joinChatLabel, joinChatHistBoxFrame, joinChatInputBox);
+    }
+
+    private void loadWindowIcon() {
+        URL iconUrl = CryptoChat.class.getResource("/Assets/logo.png");
+        if (iconUrl != null) {
+            setIconImage(new ImageIcon(iconUrl).getImage());
+            return;
+        }
+        File iconFile = new File("Assets/logo.png");
+        if (iconFile.isFile()) {
+            setIconImage(new ImageIcon(iconFile.getPath()).getImage());
+        }
     }
 
     private void centerWindow() {
