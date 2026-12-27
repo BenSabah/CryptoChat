@@ -1,6 +1,8 @@
-<p align="center">
-  <img src="Assets/logo.png" alt="CryptoChat Logo" />
-</p>
+<div align="center">
+
+![CryptoChat Logo](Assets/logo.png)
+
+</div>
 
 <h1 align="center">CryptoChat</h1>
 
